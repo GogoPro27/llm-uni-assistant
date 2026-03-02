@@ -94,36 +94,85 @@ CREATE TABLE llm_resources
     description      TEXT
 );
 
-CREATE TYPE message_origin AS ENUM ('user', 'assistant');
+CREATE TYPE chat_node_status AS ENUM ('pending', 'completed', 'failed');
 
 -- Create cast functions to allow automatic VARCHAR to enum conversion
 CREATE CAST (varchar AS user_role) WITH INOUT AS IMPLICIT;
 CREATE CAST (varchar AS resource_kind) WITH INOUT AS IMPLICIT;
-CREATE CAST (varchar AS message_origin) WITH INOUT AS IMPLICIT;
+CREATE CAST (varchar AS chat_node_status) WITH INOUT AS IMPLICIT;
 
 CREATE TABLE chat_sessions
 (
     session_id       BIGSERIAL PRIMARY KEY,
     user_id          BIGINT      NOT NULL REFERENCES users (user_id),
     group_subject_id BIGINT      NOT NULL REFERENCES professor_group_subjects (group_subject_id),
+    parent_session_id BIGINT,
+    root_session_id  BIGINT,
+    branch_from_node_id BIGINT,
 
     title            TEXT,
 
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
+    CONSTRAINT uq_session_owner_scope
+        UNIQUE (session_id, user_id, group_subject_id),
+
     CONSTRAINT fk_session_enrollment
         FOREIGN KEY (user_id, group_subject_id)
             REFERENCES enrollments (user_id, group_subject_id)
-            ON DELETE CASCADE
+            ON DELETE CASCADE,
+
+    CONSTRAINT fk_chat_session_parent
+        FOREIGN KEY (parent_session_id, user_id, group_subject_id)
+            REFERENCES chat_sessions (session_id, user_id, group_subject_id)
+            ON DELETE RESTRICT,
+
+    CONSTRAINT fk_chat_session_root
+        FOREIGN KEY (root_session_id)
+            REFERENCES chat_sessions (session_id)
+            ON DELETE RESTRICT,
+
+    CONSTRAINT chk_chat_session_lineage
+        CHECK (
+            (parent_session_id IS NULL AND branch_from_node_id IS NULL)
+            OR (parent_session_id IS NOT NULL AND branch_from_node_id IS NOT NULL)
+        )
 );
 
-CREATE TABLE chat_messages
+CREATE TABLE chat_nodes
 (
-    message_id BIGSERIAL PRIMARY KEY,
-    session_id BIGINT         NOT NULL
+    node_id BIGSERIAL PRIMARY KEY,
+    session_id BIGINT            NOT NULL
         REFERENCES chat_sessions (session_id) ON DELETE CASCADE,
-    origin     message_origin NOT NULL,
-    content    TEXT           NOT NULL,
-    created_at TIMESTAMPTZ    NOT NULL DEFAULT NOW()
+    parent_node_id BIGINT
+        REFERENCES chat_nodes (node_id) ON DELETE CASCADE,
+    user_message TEXT              NOT NULL,
+    assistant_message TEXT,
+    status     chat_node_status    NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ         NOT NULL DEFAULT NOW(),
+    assistant_created_at TIMESTAMPTZ,
+
+    CONSTRAINT uq_chat_node_session
+        UNIQUE (session_id, node_id),
+
+    CONSTRAINT chk_chat_node_status
+        CHECK (
+            (status = 'pending' AND assistant_message IS NULL AND assistant_created_at IS NULL)
+            OR (status = 'completed' AND assistant_message IS NOT NULL AND assistant_created_at IS NOT NULL)
+            OR (status = 'failed')
+        )
 );
+
+ALTER TABLE chat_sessions
+    ADD CONSTRAINT fk_chat_session_branch_source
+        FOREIGN KEY (parent_session_id, branch_from_node_id)
+            REFERENCES chat_nodes (session_id, node_id)
+            ON DELETE RESTRICT;
+
+CREATE INDEX idx_chat_sessions_root ON chat_sessions (root_session_id, updated_at DESC);
+CREATE INDEX idx_chat_sessions_parent ON chat_sessions (parent_session_id, created_at ASC);
+CREATE INDEX idx_chat_sessions_owner_subject ON chat_sessions (user_id, group_subject_id, updated_at DESC);
+
+CREATE INDEX idx_chat_nodes_session_created ON chat_nodes (session_id, created_at ASC, node_id ASC);
+CREATE INDEX idx_chat_nodes_parent ON chat_nodes (parent_node_id);

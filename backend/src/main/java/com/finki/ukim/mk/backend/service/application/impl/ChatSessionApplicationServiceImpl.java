@@ -1,11 +1,13 @@
 package com.finki.ukim.mk.backend.service.application.impl;
 
-import com.finki.ukim.mk.backend.database.model.ChatMessage;
+import com.finki.ukim.mk.backend.database.model.ChatNode;
 import com.finki.ukim.mk.backend.database.model.ChatSession;
-import com.finki.ukim.mk.backend.dto.ChatMessageDto;
+import com.finki.ukim.mk.backend.dto.ChatNodeDto;
 import com.finki.ukim.mk.backend.dto.ChatMessageRequestDto;
+import com.finki.ukim.mk.backend.dto.ChatSessionTreeDto;
+import com.finki.ukim.mk.backend.dto.ChatSessionWithNodesDto;
+import com.finki.ukim.mk.backend.dto.CreateBranchRequestDto;
 import com.finki.ukim.mk.backend.dto.light.ChatSessionLightDto;
-import com.finki.ukim.mk.backend.dto.ChatSessionWithMessagesDto;
 import com.finki.ukim.mk.backend.service.application.ChatSessionApplicationService;
 import com.finki.ukim.mk.backend.service.domain.ChatSessionService;
 import lombok.RequiredArgsConstructor;
@@ -19,27 +21,39 @@ public class ChatSessionApplicationServiceImpl implements ChatSessionApplication
   private final ChatSessionService chatSessionService;
 
   @Override
-  public ChatSessionWithMessagesDto openSession(Long subjectId) {
+  public ChatSessionWithNodesDto openSession(Long subjectId) {
     ChatSession chatSession = chatSessionService.openSession(subjectId);
-
-    return ChatSessionWithMessagesDto.fromChatSession(chatSession);
+    return ChatSessionWithNodesDto.fromChatSession(chatSession, List.of());
   }
 
   @Override
-  public ChatSessionWithMessagesDto getSessionWithMessagesById(Long sessionId) {
-    ChatSession chatSession = chatSessionService.getSessionWithMessagesById(sessionId);
-
-    return ChatSessionWithMessagesDto.fromChatSession(chatSession);
+  public ChatSessionWithNodesDto createBranch(Long sessionId, CreateBranchRequestDto request) {
+    ChatSession branchSession = chatSessionService.createBranch(sessionId, request.getSourceNodeId());
+    List<ChatNode> transcriptNodes = chatSessionService.getResolvedTranscriptBySessionId(branchSession.getId());
+    return ChatSessionWithNodesDto.fromChatSession(branchSession, transcriptNodes);
   }
 
   @Override
-  public ChatMessageDto sendMessageInSession(ChatMessageRequestDto message) {
-    ChatSession chatSession = chatSessionService.getSessionById(message.getChatSessionId());
+  public ChatSessionWithNodesDto getSessionWithNodesById(Long sessionId) {
+    ChatSession chatSession = chatSessionService.getSessionById(sessionId);
+    List<ChatNode> transcriptNodes = chatSessionService.getResolvedTranscriptBySessionId(sessionId);
+    return ChatSessionWithNodesDto.fromChatSession(chatSession, transcriptNodes);
+  }
 
-    ChatMessage chatMessage = message.toChatMessage(chatSession);
-    ChatMessage receivedMessage = chatSessionService.sendMessageInSession(chatMessage);
+  @Override
+  public ChatSessionTreeDto getSessionTree(Long sessionId) {
+    ChatSession session = chatSessionService.getSessionById(sessionId);
+    List<ChatSession> treeSessions = chatSessionService.getTreeSessionsBySessionId(sessionId);
+    List<ChatNode> treeNodes = chatSessionService.getTreeNodesBySessionId(sessionId);
 
-    return ChatMessageDto.fromChatMessage(receivedMessage);
+    Long rootSessionId = session.getRootSessionId() != null ? session.getRootSessionId() : session.getId();
+    return ChatSessionTreeDto.fromSessionsAndNodes(rootSessionId, treeSessions, treeNodes);
+  }
+
+  @Override
+  public ChatNodeDto sendMessageInSession(ChatMessageRequestDto message) {
+    ChatNode node = chatSessionService.sendMessageInSession(message.getChatSessionId(), message.getMessage());
+    return ChatNodeDto.fromChatNode(node);
   }
 
   @Override
@@ -53,5 +67,4 @@ public class ChatSessionApplicationServiceImpl implements ChatSessionApplication
       .map(ChatSessionLightDto::fromChatSession)
       .toList();
   }
-
 }

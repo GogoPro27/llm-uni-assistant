@@ -1,18 +1,18 @@
 package com.finki.ukim.mk.backend.service.domain.impl;
 
-import com.finki.ukim.mk.backend.database.model.ChatMessage;
+import com.finki.ukim.mk.backend.database.model.ChatNode;
 import com.finki.ukim.mk.backend.database.model.ChatSession;
 import com.finki.ukim.mk.backend.database.model.LlmControl;
 import com.finki.ukim.mk.backend.database.model.ProfessorGroupSubject;
-import com.finki.ukim.mk.backend.database.repository.ChatMessageRepository;
 import com.finki.ukim.mk.backend.factory.RagAdvisorFactory;
-import com.finki.ukim.mk.backend.mapper.ChatMessageMapper;
 import com.finki.ukim.mk.backend.service.domain.LlmService;
 import com.finki.ukim.mk.backend.util.LlmParametersUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -22,32 +22,27 @@ import org.springframework.ai.vectorstore.filter.Filter;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class LlmServiceImpl implements LlmService {
-  private final ChatMessageRepository chatMessageRepository;
-  private final ChatMessageMapper chatMessageMapper;
   private final Map<String, ChatClient> chatClients;
   private final RagAdvisorFactory advisorFactory;
 
   @Override
-  public ChatMessage sendMessage(ChatMessage message) {
+  public String generateAssistantMessage(ChatSession session, List<ChatNode> transcriptNodes) {
 
-    ChatSession session = message.getSession();
-    ProfessorGroupSubject groupSubject = message.getSession().getEnrollment().getGroupSubject();
+    ProfessorGroupSubject groupSubject = session.getEnrollment().getGroupSubject();
     LlmControl llmControl = groupSubject.getLlmControl();
     assert llmControl != null;
 
-    List<ChatMessage> messages = chatMessageRepository.findBySessionOrderByCreatedAtAsc(session);
-    List<ChatMessage> lastMessages = truncateMessagesToMemorySize(messages, llmControl.getMemoryWindowSize());
+    List<Message> flattenedMessages = flattenTranscript(transcriptNodes);
+    List<Message> messagesToSend = truncateMessagesToMemorySize(flattenedMessages, llmControl.getMemoryWindowSize());
 
-    List<Message> messagesToSend = lastMessages.stream().map(chatMessageMapper::to).collect(Collectors.toList());
-
-    if (!llmControl.getInstructions().isBlank()) {
+    if (llmControl.getInstructions() != null && !llmControl.getInstructions().isBlank()) {
       SystemMessage systemMessage = new SystemMessage(llmControl.getInstructions());
       messagesToSend.addFirst(systemMessage);
     }
@@ -70,11 +65,25 @@ public class LlmServiceImpl implements LlmService {
       .chatResponse();
 
     assert chatResponse != null;
-    return chatMessageMapper.from(chatResponse.getResult().getOutput(), session);
+    return chatResponse.getResult().getOutput().getText();
   }
 
-  private List<ChatMessage> truncateMessagesToMemorySize(List<ChatMessage> messages, Integer memorySize) {
-    return messages.size() <= memorySize ? messages : messages.subList(messages.size() - memorySize, messages.size());
+  private List<Message> flattenTranscript(List<ChatNode> transcriptNodes) {
+    List<Message> flattenedMessages = new ArrayList<>();
+    for (ChatNode node : transcriptNodes) {
+      flattenedMessages.add(new UserMessage(node.getUserMessage()));
+      if (node.getAssistantMessage() != null && !node.getAssistantMessage().isBlank()) {
+        flattenedMessages.add(new AssistantMessage(node.getAssistantMessage()));
+      }
+    }
+    return flattenedMessages;
+  }
+
+  private List<Message> truncateMessagesToMemorySize(List<Message> messages, Integer memorySize) {
+    if (memorySize == null || memorySize <= 0 || messages.size() <= memorySize) {
+      return new ArrayList<>(messages);
+    }
+    return new ArrayList<>(messages.subList(messages.size() - memorySize, messages.size()));
   }
 
   private ChatOptions createOptionsAtRuntime(LlmControl llmControl) {

@@ -1,26 +1,21 @@
 package com.finki.ukim.mk.backend.dto;
 
-import com.finki.ukim.mk.backend.database.model.ChatMessage;
-import com.finki.ukim.mk.backend.database.model.ChatSession;
-import com.finki.ukim.mk.backend.database.model.enums.MessageOrigin;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
 public class ChatMessageRequestDto {
   @NotNull
-  String message;
+  @NotBlank
+  private String message;
   @NotNull
-  Long chatSessionId;
-
-  public ChatMessage toChatMessage(ChatSession chatSession) {
-    return ChatMessage.builder()
-      .content(message)
-      .session(chatSession)
-      .origin(MessageOrigin.user)
-      .build();
-  }
+  @Positive
+  private Long chatSessionId;
 }

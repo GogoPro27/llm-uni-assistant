@@ -1,7 +1,10 @@
 package com.finki.ukim.mk.backend.service.domain;
 
-import com.finki.ukim.mk.backend.database.model.ChatMessage;
+import com.finki.ukim.mk.backend.database.model.ChatNode;
+import com.finki.ukim.mk.backend.database.model.ChatSession;
+
+import java.util.List;
 
 public interface LlmService {
-  ChatMessage sendMessage(ChatMessage message);
+  String generateAssistantMessage(ChatSession session, List<ChatNode> transcriptNodes);
 }

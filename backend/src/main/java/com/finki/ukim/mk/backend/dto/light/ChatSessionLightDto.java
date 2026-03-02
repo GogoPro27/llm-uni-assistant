@@ -10,12 +10,20 @@ import java.time.OffsetDateTime;
 @AllArgsConstructor
 public class ChatSessionLightDto {
   private Long id;
+  private Long rootSessionId;
+  private Long parentSessionId;
+  private Long branchFromNodeId;
   private String title;
   private OffsetDateTime updatedAt;
 
   public static ChatSessionLightDto fromChatSession(ChatSession chatSession) {
+    Long rootSessionId = chatSession.getRootSessionId() != null ? chatSession.getRootSessionId() : chatSession.getId();
+
     return new ChatSessionLightDto(
       chatSession.getId(),
+      rootSessionId,
+      chatSession.getParentSessionId(),
+      chatSession.getBranchFromNodeId(),
       chatSession.getTitle(),
       chatSession.getUpdatedAt());
   }

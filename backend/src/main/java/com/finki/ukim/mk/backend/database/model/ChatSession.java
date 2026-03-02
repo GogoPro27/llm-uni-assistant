@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -34,8 +35,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(exclude = {"enrollment", "messages"})
-@ToString(exclude = {"enrollment", "messages"})
+@EqualsAndHashCode(exclude = {"enrollment", "nodes"})
+@ToString(exclude = {"enrollment", "nodes"})
 public class ChatSession {
 
   @Id
@@ -50,9 +51,19 @@ public class ChatSession {
   })
   private Enrollment enrollment;
 
+  @Column(name = "parent_session_id")
+  private Long parentSessionId;
+
+  @Column(name = "root_session_id")
+  private Long rootSessionId;
+
+  @Column(name = "branch_from_node_id")
+  private Long branchFromNodeId;
+
   @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+  @OrderBy("createdAt ASC, id ASC")
   @Default
-  private List<ChatMessage> messages = new ArrayList<>();
+  private List<ChatNode> nodes = new ArrayList<>();
 
   @Column(name = "title")
   private String title;

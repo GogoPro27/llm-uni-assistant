@@ -14,8 +14,14 @@ export const chatSessionAPI = {
   getSession: (sessionId) =>
     httpClient.get(`/api/chat-sessions/${sessionId}`),
 
+  getSessionTree: (sessionId) =>
+    httpClient.get(`/api/chat-sessions/${sessionId}/tree`),
+
   getSessionsBySubjectId: (subjectId) =>
     httpClient.get(`/api/chat-sessions/subjects/${subjectId}`),
+
+  createBranch: (sessionId, branchData) =>
+    httpClient.post(`/api/chat-sessions/${sessionId}/branches`, branchData),
 
   sendMessage: (messageData) =>
     httpClient.post('/api/chat-sessions/messages', messageData),

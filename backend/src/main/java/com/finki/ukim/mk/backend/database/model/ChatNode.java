@@ -1,6 +1,6 @@
 package com.finki.ukim.mk.backend.database.model;
 
-import com.finki.ukim.mk.backend.database.model.enums.MessageOrigin;
+import com.finki.ukim.mk.backend.database.model.enums.ChatNodeStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -23,7 +23,7 @@ import lombok.ToString;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "chat_messages")
+@Table(name = "chat_nodes")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,29 +31,40 @@ import java.time.OffsetDateTime;
 @Builder
 @EqualsAndHashCode(exclude = {"session"})
 @ToString(exclude = {"session"})
-public class ChatMessage {
+public class ChatNode {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
-  @Column(name = "message_id")
+  @Column(name = "node_id")
   private Long id;
 
   @ManyToOne
   @JoinColumn(name = "session_id", nullable = false)
   private ChatSession session;
 
-  @Enumerated(EnumType.STRING)
-  @Column(name = "origin", nullable = false, columnDefinition = "message_origin")
-  private MessageOrigin origin;
+  @Column(name = "parent_node_id")
+  private Long parentNodeId;
 
-  @Column(name = "content", nullable = false)
-  private String content;
+  @Column(name = "user_message", nullable = false)
+  private String userMessage;
+
+  @Column(name = "assistant_message")
+  private String assistantMessage;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "status", nullable = false, columnDefinition = "chat_node_status")
+  private ChatNodeStatus status;
 
   @Column(name = "created_at", updatable = false)
   private OffsetDateTime createdAt;
 
+  @Column(name = "assistant_created_at")
+  private OffsetDateTime assistantCreatedAt;
+
   @PrePersist
   protected void onCreate() {
-    createdAt = OffsetDateTime.now();
+    if (createdAt == null) {
+      createdAt = OffsetDateTime.now();
+    }
   }
 }
