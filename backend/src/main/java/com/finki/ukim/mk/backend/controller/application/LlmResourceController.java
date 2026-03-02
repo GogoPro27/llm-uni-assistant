@@ -29,6 +29,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+/**
+ * Manages LLM resources for subject groups.
+ */
 @RestController
 @RequestMapping("/api/resources")
 @RequiredArgsConstructor
@@ -37,6 +40,9 @@ public class LlmResourceController {
 
   private final LlmResourceApplicationService llmResourceApplicationService;
 
+  /**
+   * Uploads a file resource for a group subject.
+   */
   @PostMapping(
     path = "/upload",
     consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -49,6 +55,9 @@ public class LlmResourceController {
     return llmResourceApplicationService.uploadFile(groupSubjectId, file);
   }
 
+  /**
+   * Creates a link-based resource.
+   */
   @PostMapping(
     path = "/link",
     consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -58,11 +67,17 @@ public class LlmResourceController {
     return llmResourceApplicationService.createLink(request);
   }
 
+  /**
+   * Lists resources for a specific group.
+   */
   @GetMapping("/group/{groupId}")
   public List<LlmResourceLightDto> listByGroup(@PathVariable("groupId") Long groupId) {
     return llmResourceApplicationService.listByGroup(groupId);
   }
 
+  /**
+   * Downloads a stored file resource.
+   */
   @GetMapping("/{id}/download")
   public ResponseEntity<StreamingResponseBody> download(@PathVariable Long id) {
     LlmResourceMetadataDto meta = llmResourceApplicationService.getMeta(id);
@@ -87,6 +102,9 @@ public class LlmResourceController {
       .body(body);
   }
 
+  /**
+   * Deletes a resource and optionally its blob.
+   */
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> delete(
     @PathVariable Long id,

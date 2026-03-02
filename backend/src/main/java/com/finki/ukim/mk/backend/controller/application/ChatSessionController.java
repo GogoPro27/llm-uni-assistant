@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Handles chat session lifecycle and messaging endpoints.
+ */
 @RestController
 @RequestMapping("/api/chat-sessions")
 @RequiredArgsConstructor
@@ -32,6 +35,9 @@ public class ChatSessionController {
 
   private final ChatSessionApplicationService chatSessionApplicationService;
 
+  /**
+   * Opens a new chat session for a subject.
+   */
   @PostMapping("/subjects/{subjectId}/open")
   public ResponseEntity<ChatSessionWithNodesDto> openSession(
     @PathVariable("subjectId") @NotNull @Positive Long subjectId) {
@@ -39,6 +45,9 @@ public class ChatSessionController {
     return ResponseEntity.status(HttpStatus.CREATED).body(session);
   }
 
+  /**
+   * Creates a new branch from an existing session.
+   */
   @PostMapping("/{sessionId}/branches")
   public ResponseEntity<ChatSessionWithNodesDto> createBranch(
     @PathVariable("sessionId") @NotNull @Positive Long sessionId,
@@ -47,24 +56,36 @@ public class ChatSessionController {
     return ResponseEntity.status(HttpStatus.CREATED).body(branch);
   }
 
+  /**
+   * Returns a chat session with its nodes.
+   */
   @GetMapping("/{sessionId}")
   public ResponseEntity<ChatSessionWithNodesDto> getSession(
     @PathVariable("sessionId") @NotNull @Positive Long sessionId) {
     return ResponseEntity.ok(chatSessionApplicationService.getSessionWithNodesById(sessionId));
   }
 
+  /**
+   * Returns the tree representation of a chat session.
+   */
   @GetMapping("/{sessionId}/tree")
   public ResponseEntity<ChatSessionTreeDto> getSessionTree(
     @PathVariable("sessionId") @NotNull @Positive Long sessionId) {
     return ResponseEntity.ok(chatSessionApplicationService.getSessionTree(sessionId));
   }
 
+  /**
+   * Sends a message and creates the next chat node.
+   */
   @PostMapping({"/messages", "/nodes"})
   public ResponseEntity<ChatNodeDto> sendMessage(@RequestBody @Valid ChatMessageRequestDto message) {
     ChatNodeDto created = chatSessionApplicationService.sendMessageInSession(message);
     return ResponseEntity.status(HttpStatus.CREATED).body(created);
   }
 
+  /**
+   * Deletes a chat session by id.
+   */
   @DeleteMapping("/{sessionId}")
   public ResponseEntity<Void> deleteSession(
     @PathVariable("sessionId") @NotNull @Positive Long sessionId) {
@@ -72,6 +93,9 @@ public class ChatSessionController {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * Lists chat sessions for a subject.
+   */
   @GetMapping("/subjects/{subjectId}")
   public ResponseEntity<List<ChatSessionLightDto>> getSessionsBySubjectId(
     @PathVariable("subjectId") @NotNull @Positive Long subjectId) {

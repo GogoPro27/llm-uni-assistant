@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Exposes configuration endpoints for LLM controls.
+ */
 @RestController
 @RequestMapping("/api/llm-controls")
 @RequiredArgsConstructor
@@ -24,18 +27,27 @@ public class LlmControlController {
 
   private final LlmControlApplicationService llmControlApplicationService;
 
+  /**
+   * Returns the LLM control for a group subject.
+   */
   @GetMapping("/professor-group-subject/{professorGroupSubjectId}")
   public ResponseEntity<LlmControlDto> getByProfessorGroupSubject(
     @PathVariable("professorGroupSubjectId") @NotNull @Positive Long professorGroupSubjectId) {
     return ResponseEntity.ok(llmControlApplicationService.getLlmControlByGroupSubject(professorGroupSubjectId));
   }
 
+  /**
+   * Updates an existing LLM control configuration.
+   */
   @PutMapping
   public ResponseEntity<LlmControlDto> update(@RequestBody @Valid LlmControlDto llmControl) {
     LlmControlDto updated = llmControlApplicationService.updateLlmControl(llmControl);
     return ResponseEntity.ok(updated);
   }
 
+  /**
+   * Deletes an LLM control by id.
+   */
   @DeleteMapping("/{llmControlId}")
   public ResponseEntity<Void> delete(
     @PathVariable("llmControlId") @NotNull @Positive Long llmControlId) {
